@@ -2075,6 +2075,19 @@ body:not(.liquid-login) p.luci a:hover {
 	padding: 3px 0 0;
 }
 
+/* form.SectionValue 内嵌子区块（备份/刷机页 Actions 里的 Backup、Restore、
+   Save mtdblock contents、Flash new firmware image 四块，无线编辑页的
+   Device / Interface Configuration 同理）：renderFrame 把整块 .cbi-section
+   直接塞进外层 .cbi-value（SectionValue 的 title 恒为空，不生成
+   .cbi-value-title / .cbi-value-field 包裹层），而 .cbi-value 是 flex 行，
+   子区块按 flex 默认值只收缩到内容宽 —— 四张卡各按自身内容定宽、
+   整页宽窄不一。这里统一按行宽拉伸（= 父级可用宽，随窗口宽度自适应），
+   移动端 .cbi-value 改纵向排列时 width:100% 同样成立。 */
+.cbi-value > .cbi-section {
+	flex: 1 1 auto;
+	width: 100%;
+}
+
 /* text / number / password / select / textarea */
 input[type="text"],
 input[type="password"],
