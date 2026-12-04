@@ -2388,7 +2388,42 @@ var autoId = null;
 		return ret;
 	}
 
+	/* 元素此刻是否真的被渲染：display:none 祖先链上的元素量出来全是 0，
+	   宽高与 clientWidth 都为 0 */
+	function isRendered(el) {
+		return el.getBoundingClientRect().width > 0 || el.clientWidth > 0;
+	}
+
+	/* 临时把祖先链上 display:none 的层改成 display:block 再执行 fn，随后同步
+	   还原（同一任务内完成、浏览器不绘制 → 无可见闪动），用来测量“藏在未
+	   激活 tab 里”的表格：passwall 节点列表多分组 tab 要求各分组同一形态，
+	   未激活分组也必须量到真实宽度，判定才能与当前停在哪个分组无关。 */
+	function withRevealed(el, fn) {
+		var hidden = [];
+		var p = el;
+		while (p && p !== document.documentElement) {
+			if (window.getComputedStyle(p).display === 'none') {
+				hidden.push([p, p.style.display]);
+				p.style.display = 'block';
+			}
+			p = p.parentElement;
+		}
+		try {
+			return fn();
+		}
+		finally {
+			for (var i = hidden.length - 1; i >= 0; i--)
+				hidden[i][0].style.display = hidden[i][1];
+		}
+	}
+
 	function tableOverflows(t) {
+		/* 被 display:none 藏着的表量出来全是 0：need=0 会大于被 padding 减成
+		   负数的 avail，恒判“放不下” —— 未激活 tab 里的表因此被误加折叠类，
+		   切换过去后与可见 tab 排版不一致。不可见的表不判定，等它可见时由
+		   tab 点击监听触发重判（见文件末尾）。 */
+		if (!isRendered(t))
+			return false;
 		/* 全程在“自然状态”（未折叠 + 操作列内联宽为空）下判定：
 		   类的摘挂、内联宽的清还都在同一任务内完成，浏览器中途不绘制
 		   → 测量本身不产生可见闪动 */
@@ -2407,6 +2442,11 @@ var autoId = null;
 			var rect = t.getBoundingClientRect();
 			return rect.right > doc.clientWidth + 1 && doc.scrollWidth <= doc.clientWidth + 1;
 		});
+	}
+
+	/* 先显露隐藏祖先再判定（passwall 节点列表跨分组统一阈值用） */
+	function tableOverflowsRevealed(t) {
+		return withRevealed(t, function () { return tableOverflows(t); });
 	}
 
 	/* form.js stabilizeActionColumnWidth 把操作列锁成内联 width/min-width；
@@ -2478,8 +2518,44 @@ var autoId = null;
 		syncGridView();
 		backfillCellTitles();
 		var list = document.querySelectorAll('table.cbi-section-table, table.table');
+
+		/* passwall 节点列表（多分组 tab、每分组一张表）：各分组必须同一形态。
+		   判定取整页并集——任一分组放不下就全部分组一起折叠；未激活分组
+		   先显露再量（tableOverflowsRevealed），阈值因此与当前停在哪个分组
+		   无关，两个 tab 不会一个横排一个竖排。窄屏（≤1100，与 liquid-grid
+		   同一断点）直接判折叠：网格态下表宽被 CSS 钉成 100%，need 量不出
+		   “放不下”，移动端只能靠断点兜底 → 该页三档（够宽横排 / 不够折
+		   按钮 / 移动端同）始终一致。 */
+		var pw = [];
+		if (document.body && document.body.getAttribute('data-page') === 'admin-services-passwall-node_list') {
+			for (var pi = 0; pi < list.length; pi++) {
+				if (list[pi].querySelector('.cbi-section-actions'))
+					pw.push(list[pi]);
+			}
+		}
+		if (pw.length) {
+			var pwNarrow = window.matchMedia
+				? window.matchMedia('(max-width: 1100px)').matches
+				: window.innerWidth <= 1100;
+			var pwWant = pwNarrow;
+			for (var pj = 0; pj < pw.length && !pwWant; pj++)
+				pwWant = tableOverflowsRevealed(pw[pj]);
+			for (var pk = 0; pk < pw.length; pk++) {
+				var pt = pw[pk];
+				if (pwWant && !pt.classList.contains(TBL_CLS)) {
+					pt.classList.add(TBL_CLS);
+				} else if (!pwWant && pt.classList.contains(TBL_CLS)) {
+					pt.classList.remove(TBL_CLS);
+					clearActionInlineWidths(pt);
+				}
+			}
+		}
+
 		for (var i = 0; i < list.length; i++) {
 			var t = list[i];
+			/* passwall 节点列表的表已按整页并集统一处理，跳过逐表判定 */
+			if (pw.indexOf(t) >= 0)
+				continue;
 			/* 无操作列的表（概览"系统/内存/存储/网络"等标签-值两列表）与
 			   折叠逻辑无关：不判定、不写任何样式 —— 与标签-值换行新规则
 			   零交集（那套规则只认 td[width="33%"]），稳态下零 DOM 写 */
@@ -2527,4 +2603,14 @@ var autoId = null;
 		new MutationObserver(scheduleOverflowTables)
 			.observe(document.body, { childList: true, subtree: true });
 	}
+
+	/* tab 切换只改 display / data-tab-active 这类属性，上面的 childList 观察者
+	   收不到 → 点击 tab 立刻重判，否则刚显示出来的表会带着隐藏期的旧判定
+	   （LuCI cbi-tabmenu 与 passwall 自绘分组 tab 都是点击切换）。capture
+	   阶段先于 tab 自身的切换处理器，重判排在下一帧 → 那时 display 已翻转。 */
+	document.addEventListener('click', function (ev) {
+		var el = ev.target;
+		if (el && typeof(el.closest) == 'function' && el.closest('.cbi-tabmenu'))
+			scheduleOverflowTables();
+	}, true);
 })();

@@ -5069,6 +5069,17 @@ table.liquid-actions-overflow.liquid-grid td.cbi-section-actions > div {
 	align-items: center;
 }
 
+/* passwall 节点列表（admin-services-passwall-node_list）：该页的三档规则是
+   “够宽整行横排（未折叠态）→ 不够折按钮 → 移动端同”，按钮一旦进入折叠态
+   在任何宽度都保持竖排一行一个 —— 与上面通用的“grid / ≤854 改横排折行”
+   正好相反，按 data-page 单独覆盖。特异性 (0,3,4) 高于两条通用规则
+   （(0,3,3) 与 (0,2,3)），不依赖书写顺序。 */
+body[data-page="admin-services-passwall-node_list"]
+	table.liquid-actions-overflow td.cbi-section-actions > div {
+	flex-direction: column;
+	align-items: flex-start;
+}
+
 table.liquid-actions-overflow.liquid-grid td:not(.cbi-section-actions),
 table.liquid-actions-overflow.liquid-grid th:not(.cbi-section-actions) {
 	word-break: normal;
