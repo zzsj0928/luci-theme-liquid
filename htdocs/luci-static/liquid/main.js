@@ -2497,20 +2497,77 @@ var autoId = null;
 	   CSS 只认类、用 !important 压过 ≤854px 既有的 display:flex 规则。
 	   1100px 是实测值：1150px 时中间列尚有 6.5 字/行，1100px 掉到 4.3；
 	   移动端则是整表按内容宽撑开、只能横向滚动。 */
+	/* passwall 节点列表页（dispatcher 写在 body 的 data-page）：该页窄屏有
+	   专属“一排 = 一个节点”四列网格（cascade.css 末尾 passwall 窄屏块），
+	   不参与通用 liquid-grid 三列卡片 */
+	function isPasswallNodePage() {
+		return !!document.body &&
+			document.body.getAttribute('data-page') === 'admin-services-passwall-node_list';
+	}
+
 	function syncGridView() {
 		var narrow = window.matchMedia
 			? window.matchMedia('(max-width: 1100px)').matches
 			: window.innerWidth <= 1100;
+		var pwNode = isPasswallNodePage();
 		var list = document.querySelectorAll('table.cbi-section-table, table.table');
 		for (var i = 0; i < list.length; i++) {
 			var t = list[i];
-			/* 两类有专属布局的表不打标（CSS 端同样排除，这里保持标记语义一致）：
-			   接口页表（td[data-name="_ifacebox"]）、标签/值两列表（td[width="33%"]） */
-			var skip = t.querySelector('td[data-name="_ifacebox"], td[width="33%"]');
+			/* 不打标的表（CSS 端同样排除，这里保持标记语义一致）：
+			   接口页表（td[data-name="_ifacebox"]）、标签/值两列表（td[width="33%"]）、
+			   passwall 节点列表（专属四列网格） */
+			var skip = pwNode ||
+				t.querySelector('td[data-name="_ifacebox"], td[width="33%"]');
 			if (narrow && !skip && t.querySelector('td'))
 				t.classList.add('liquid-grid');
 			else
 				t.classList.remove('liquid-grid');
+		}
+	}
+
+	/* passwall 节点列表：节点名列宽以“所有节点名里最长的一条（不折行自然宽
+	   + 单元格左右 padding）+ 12px 余量”为基准写进表格的 --pw-remark-w ——
+	   短名字右侧不再留大段空白，且各分组共用同一列宽。用离屏 span 量测：
+	   与可见性无关（隐藏分组的节点名同样计入），量完即弃、不产生绘制。 */
+	function syncRemarkColumnWidths(tables) {
+		if (!tables.length)
+			return;
+		var cell0 = tables[0].querySelector('td.pw-remark');
+		var cs = window.getComputedStyle(cell0 || tables[0]);
+		var span = document.createElement('span');
+		span.style.position = 'absolute';
+		span.style.left = '-99999px';
+		span.style.top = '0';
+		span.style.visibility = 'hidden';
+		span.style.whiteSpace = 'nowrap';
+		span.style.fontFamily = cs.fontFamily;
+		span.style.fontSize = cs.fontSize;
+		span.style.fontWeight = cs.fontWeight;
+		span.style.letterSpacing = cs.letterSpacing;
+		document.body.appendChild(span);
+
+		var max = 0;
+		for (var i = 0; i < tables.length; i++) {
+			var cells = tables[i].querySelectorAll('td.pw-remark');
+			for (var j = 0; j < cells.length; j++) {
+				var txt = (cells[j].textContent || '').replace(/\s+/g, ' ').trim();
+				if (!txt)
+					continue;
+				span.textContent = txt;
+				var w = span.getBoundingClientRect().width;
+				if (w > max)
+					max = w;
+			}
+		}
+		document.body.removeChild(span);
+		if (!max)
+			return;
+
+		var pad = (parseFloat(cs.paddingLeft) || 0) + (parseFloat(cs.paddingRight) || 0);
+		var val = Math.ceil(max + pad + 12) + 'px';
+		for (var k = 0; k < tables.length; k++) {
+			if (tables[k].style.getPropertyValue('--pw-remark-w') !== val)
+				tables[k].style.setProperty('--pw-remark-w', val);
 		}
 	}
 
@@ -2527,13 +2584,14 @@ var autoId = null;
 		   “放不下”，移动端只能靠断点兜底 → 该页三档（够宽横排 / 不够折
 		   按钮 / 移动端同）始终一致。 */
 		var pw = [];
-		if (document.body && document.body.getAttribute('data-page') === 'admin-services-passwall-node_list') {
+		if (isPasswallNodePage()) {
 			for (var pi = 0; pi < list.length; pi++) {
 				if (list[pi].querySelector('.cbi-section-actions'))
 					pw.push(list[pi]);
 			}
 		}
 		if (pw.length) {
+			syncRemarkColumnWidths(pw);
 			var pwNarrow = window.matchMedia
 				? window.matchMedia('(max-width: 1100px)').matches
 				: window.innerWidth <= 1100;
