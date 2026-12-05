@@ -307,6 +307,11 @@
 html {
 	font-size: 100%;
 	min-height: 100%;
+	/* 关闭浏览器「文字自动放大」的另一入口（iOS text-size-adjust: auto）：
+	   窄屏上超长值（固件版本等）在溢出/缩放场景会被浏览器自行放大、轮询
+	   重渲染后又跳回正常。固定 100% 只关自动放大，不影响用户双指缩放。 */
+	-webkit-text-size-adjust: 100%;
+	text-size-adjust: 100%;
 }
 
 body {
@@ -5175,6 +5180,15 @@ table.liquid-actions-overflow.liquid-grid th:not(.cbi-section-actions) {
 .table:has(td[width="33%"]) tr > td:last-child {
 	flex: 1 1 auto !important;
 	width: auto !important;
+	/* 值格不得比自己的文字窄：flex 收缩会把值格压到容器宽（390 实测
+	   277px），而 nowrap 的固件版本文字有 552px —— 文字溢出自己的窄格子，
+	   正是 Chrome 安卓「文字自动放大 font boosting」的触发条件（块比文字
+	   窄就放大），表现为版本号忽大忽小、且固件版本字符串越长越容易中招。
+	   min-width:max-content 让值格至少等于文字宽：文字不再溢出格子，
+	   放大无从触发；整卡仍按原设计横向滚动（实测 cardScroll 653→665
+	   仍可滚）。内存/存储的进度条值格不受影响（其 max-content 不超容器，
+	   实测 277/253 不变）。 */
+	min-width: max-content;
 }
 
 .table:has(td[width="33%"]) tr > td {
