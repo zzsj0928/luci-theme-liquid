@@ -2417,7 +2417,7 @@ var autoId = null;
 		}
 	}
 
-	function tableOverflows(t) {
+	function tableOverflows(t, ignoreRemark) {
 		/* 被 display:none 藏着的表量出来全是 0：need=0 会大于被 padding 减成
 		   负数的 avail，恒判“放不下” —— 未激活 tab 里的表因此被误加折叠类，
 		   切换过去后与可见 tab 排版不一致。不可见的表不判定，等它可见时由
@@ -2433,8 +2433,9 @@ var autoId = null;
 			/* 1) 表格内容已超出表格盒（自身裁剪 / 内部横滚） */
 			if (t.scrollWidth > t.clientWidth + 1)
 				return true;
-			/* 2) 核心：需求宽（按钮横排放得下）> 可用宽 → 从按钮开始折 */
-			var need = needWidth(t);
+			/* 2) 核心：需求宽（按钮横排放得下）> 可用宽 → 从按钮开始折。
+			   passwall 节点列表传 ignoreRemark：节点名列按可折行算 */
+			var need = ignoreRemark ? needWidthWithoutRemark(t) : needWidth(t);
 			var avail = parent ? contentBoxWidth(parent) : Infinity;
 			if (need > avail + 1 || need > doc.clientWidth + 1)
 				return true;
@@ -2444,9 +2445,29 @@ var autoId = null;
 		});
 	}
 
+	/* 需求宽里去掉“节点名列”的贡献：经典表格局中名字本来就在自己列内
+	   折行，不该因为一条超长节点名（实测 949px 的名字把 1366 桌面的
+	   max-content 需求宽顶到 1317 > avail 956）就把 5+1 按钮折成竖排。
+	   量测时临时隐藏全部 .pw-remark 格 —— 同一任务内量完即还原、不产生
+	   绘制，得到“勾选 + 三测试 + 按钮”的真实横排需求。 */
+	function needWidthWithoutRemark(t) {
+		var cells = t.querySelectorAll('td.pw-remark');
+		if (!cells.length)
+			return needWidth(t);
+		var saved = [];
+		for (var i = 0; i < cells.length; i++) {
+			saved.push([cells[i], cells[i].style.display]);
+			cells[i].style.display = 'none';
+		}
+		var w = needWidth(t);
+		for (var j = 0; j < cells.length; j++)
+			cells[j].style.display = saved[j][1];
+		return w;
+	}
+
 	/* 先显露隐藏祖先再判定（passwall 节点列表跨分组统一阈值用） */
-	function tableOverflowsRevealed(t) {
-		return withRevealed(t, function () { return tableOverflows(t); });
+	function tableOverflowsRevealed(t, ignoreRemark) {
+		return withRevealed(t, function () { return tableOverflows(t, ignoreRemark); });
 	}
 
 	/* form.js stabilizeActionColumnWidth 把操作列锁成内联 width/min-width；
@@ -2597,7 +2618,7 @@ var autoId = null;
 				: window.innerWidth <= 1100;
 			var pwWant = pwNarrow;
 			for (var pj = 0; pj < pw.length && !pwWant; pj++)
-				pwWant = tableOverflowsRevealed(pw[pj]);
+				pwWant = tableOverflowsRevealed(pw[pj], true);
 			for (var pk = 0; pk < pw.length; pk++) {
 				var pt = pw[pk];
 				if (pwWant && !pt.classList.contains(TBL_CLS)) {
