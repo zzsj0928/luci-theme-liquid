@@ -1175,24 +1175,6 @@ header [data-indicator][data-style="inactive"],
 .liquid-pending-toast-btn[data-action="dismiss"]:hover {
 	color: var(--text-color-high);
 }
-	min-width: 80px;
-}
-.liquid-pending-toast-btn[data-action="apply"] {
-	background: var(--accent-grad);
-	color: var(--on-primary-color, #fff);
-	box-shadow: 0 2px 8px var(--accent-glow);
-}
-.liquid-pending-toast-btn[data-action="apply"]:hover {
-	box-shadow: 0 4px 16px var(--accent-glow);
-}
-.liquid-pending-toast-btn[data-action="dismiss"] {
-	background: var(--glass-bg);
-	color: var(--text-color-medium);
-	border: 1px solid var(--glass-border);
-}
-.liquid-pending-toast-btn[data-action="dismiss"]:hover {
-	color: var(--text-color-high);
-}
 
 /* ==========================================================================
    5. Layout
@@ -1266,6 +1248,31 @@ header [data-indicator][data-style="inactive"],
 	text-decoration: none;
 	transition: background .16s ease, border-color .16s ease,
 	            box-shadow .16s ease, color .16s ease;
+}
+
+/* 一级菜单图标：内联 SVG 矢量，stroke=currentColor 继承文字色，
+   选中/悬停随主题色一起变亮 */
+#mainmenu ul.mainmenu.l1 > li > a .liquid-menu-icon {
+	display: inline-flex;
+	align-items: center;
+	justify-content: center;
+	width: 17px;
+	height: 17px;
+	flex-shrink: 0;
+	opacity: .7;
+	transition: opacity .16s ease;
+}
+
+#mainmenu ul.mainmenu.l1 > li > a .liquid-menu-icon svg {
+	display: block;
+	width: 100%;
+	height: 100%;
+}
+
+#mainmenu ul.mainmenu.l1 > li > a:hover .liquid-menu-icon,
+#mainmenu ul.mainmenu.l1 > li.active > a .liquid-menu-icon,
+#mainmenu ul.mainmenu.l1 > li.selected > a .liquid-menu-icon {
+	opacity: 1;
 }
 
 /* 悬停视觉由 .liquid-menu-indicator 滑块负责；这里仅文字变色 */

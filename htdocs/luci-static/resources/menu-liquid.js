@@ -7,9 +7,85 @@
  * #mainmenu, the mode menu into #modemenu and sub page tabs into
  * #tabmenu. */
 
+/* 一级菜单图标（内联 SVG 矢量，currentColor 跟随菜单文字色/主题色）。
+   key 为菜单节点名（luci-base 固定：status/system/services/network/
+   vpn/logout），未命中时按标题关键词兜底，再未命中用通用图标。
+   所有图形为 24×24 手绘几何，stroke 由外层 <svg> 统一给。 */
+const LIQUID_MENU_ICONS = {
+	/* 状态：仪表盘（半圆刻度盘 + 指针） */
+	status: '<path d="M4.2 17.5a8.5 8.5 0 0 1 15.6 0"/>' +
+	        '<path d="M12 17.5l4.4-5.1"/>' +
+	        '<circle cx="12" cy="17.5" r="1.3"/>',
+
+	/* 系统：滑杆（两轨 + 实心旋钮） */
+	system: '<path d="M4 7.5h16"/><path d="M4 16.5h16"/>' +
+	        '<circle cx="9" cy="7.5" r="2.1" fill="currentColor" stroke-width="1.4"/>' +
+	        '<circle cx="15" cy="16.5" r="2.1" fill="currentColor" stroke-width="1.4"/>',
+
+	/* 服务：2×2 圆角方格 */
+	services: '<rect x="4" y="4" width="6.5" height="6.5" rx="1.8"/>' +
+	          '<rect x="13.5" y="4" width="6.5" height="6.5" rx="1.8"/>' +
+	          '<rect x="4" y="13.5" width="6.5" height="6.5" rx="1.8"/>' +
+	          '<rect x="13.5" y="13.5" width="6.5" height="6.5" rx="1.8"/>',
+
+	/* 网络：地球（圆 + 赤道 + 经线椭圆） */
+	network: '<circle cx="12" cy="12" r="8"/>' +
+	         '<path d="M4.2 12h15.6"/>' +
+	         '<ellipse cx="12" cy="12" rx="3.6" ry="8"/>',
+
+	/* VPN：盾牌 + 锁孔 */
+	vpn: '<path d="M12 3.2l7 2.8v5.4c0 4.1-2.8 7.4-7 8.9-4.2-1.5-7-4.8-7-8.9V6z"/>' +
+	     '<circle cx="12" cy="10.8" r="1.5"/>' +
+	     '<path d="M12 12.3v2.3"/>',
+
+	/* 注销：门 + 离开箭头 */
+	logout: '<path d="M10 4.5H6.5A2.5 2.5 0 0 0 4 7v10a2.5 2.5 0 0 0 2.5 2.5H10"/>' +
+	        '<path d="M14.5 8.5L18 12l-3.5 3.5"/>' +
+	        '<path d="M18 12H9.5"/>',
+
+	/* 兜底：四点阵 */
+	_default: '<circle cx="8" cy="8" r="1.9" fill="currentColor" stroke="none"/>' +
+	          '<circle cx="16" cy="8" r="1.9" fill="currentColor" stroke="none"/>' +
+	          '<circle cx="8" cy="16" r="1.9" fill="currentColor" stroke="none"/>' +
+	          '<circle cx="16" cy="16" r="1.9" fill="currentColor" stroke="none"/>'
+};
+
+/* 标题关键词兜底：第三方固件可能挂非标准一级节点，
+   命中任一关键词即复用语义最接近的图标。 */
+const LIQUID_MENU_ICON_RULES = [
+	[/logout|log[ _-]?out|退出|注销|登出/i, 'logout'],
+	[/status|overview|状态|概览/i,           'status'],
+	[/system|系统/i,                          'system'],
+	[/service|服务/i,                         'services'],
+	[/network|网络/i,                         'network'],
+	[/vpn|虚拟专用/i,                         'vpn']
+];
+
 return baseclass.extend({
 	__init__() {
 		ui.menu.load().then((tree) => this.render(tree));
+	},
+
+	/* 一级菜单项图标元素：节点名精确匹配 → 标题关键词兜底 → 通用图标 */
+	renderMenuIcon(child) {
+		let key = Object.prototype.hasOwnProperty.call(LIQUID_MENU_ICONS, child.name)
+			? child.name : null;
+
+		if (!key) {
+			const hay = [child.name, child.title, _(child.title)].join(' ');
+			for (const [re, k] of LIQUID_MENU_ICON_RULES) {
+				if (re.test(hay)) {
+					key = k;
+					break;
+				}
+			}
+		}
+
+		const span = E('span', { 'class': 'liquid-menu-icon', 'aria-hidden': 'true' });
+		span.innerHTML = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" ' +
+			'stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round">' +
+			LIQUID_MENU_ICONS[key || '_default'] + '</svg>';
+		return span;
 	},
 
 	render(tree) {
@@ -149,7 +225,10 @@ return baseclass.extend({
 	},
 
 	handleMenuExpand(ev) {
-		const a = ev.target;
+		/* 图标 svg 是 <a> 的子元素，点击图标时 ev.target 是 svg/path，
+		   优先取监听器所挂的 <a>（currentTarget），再退回 closest */
+		const a = ev.currentTarget ||
+			(ev.target && ev.target.closest ? ev.target.closest('a') : ev.target);
 		const li = a.parentNode;
 		const ul1 = li.parentNode;
 		const ul2 = a.nextElementSibling;
@@ -202,14 +281,18 @@ return baseclass.extend({
 			const activeClass = 'mainmenu-item-%s%s'.format(
 				child.name, isActive ? ' selected active' : '');
 
+			const children = [];
+			/* 一级菜单项：标题前加语义图标 */
+			if (l == 1)
+				children.push(this.renderMenuIcon(child));
+			children.push(_(child.title));
+
 			ul.appendChild(E('li', { 'class': activeClass }, [
 				E('a', {
 					'href': L.url(url, child.name),
 					'data-title': child.title,
 					'click': (l == 1) ? ui.createHandlerFn(this, 'handleMenuExpand') : ''
-				}, [
-					_(child.title)
-				]),
+				}, children),
 				this.renderMainMenu(child, url + '/' + child.name, l)
 			]));
 		});
