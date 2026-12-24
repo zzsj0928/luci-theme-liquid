@@ -1627,18 +1627,33 @@ ul.mainmenu.l2.liquid-sub-hovering .liquid-sub-indicator {
 	display: none;
 }
 
-/* 外观设置浮层内部：颜色区去掉胶囊底改为换行居中，搜索框回到常规流
-   作为面板内的一行输入 */
+/* 折叠弹出的设置面板：颜色区与透明度滑杆一起包进同一个胶囊 ——
+   滑杆从"绝对定位悬挂在胶囊外"改为胶囊内换行占满整行的一行，随内容
+   撑高；否则卡片只按按钮行算高，滑杆会挂到卡片外面、观感割裂。
+   胶囊底/边框/圆角沿用颜色区本身的样式，与侧栏里的观感一致 */
+.liquid-pop-menu.liquid-settings-pop {
+	padding: 8px;
+}
+
 .liquid-pop-menu.liquid-settings-pop .liquid-color-switch {
 	margin: 0;
-	padding: 4px;
+	padding: 8px 14px;
 	height: auto;
-	background: none;
-	border: none;
-	box-shadow: none;
 	flex-wrap: wrap;
 	justify-content: center;
+	align-items: center;
 	gap: 4px;
+}
+
+.liquid-pop-menu.liquid-settings-pop .liquid-glass-slider-wrap {
+	position: relative;
+	top: auto;
+	left: auto;
+	right: auto;
+	flex: 0 0 100%;
+	width: 100%;
+	height: 16px;
+	margin-top: 4px;
 }
 
 .liquid-pop-menu.liquid-settings-pop .liquid-menu-search {
