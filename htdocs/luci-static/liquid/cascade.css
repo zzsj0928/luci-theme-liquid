@@ -2060,6 +2060,15 @@ body:not(.liquid-login) p.luci {
 	border-top: 1px solid var(--glass-border-dark);
 	box-shadow: 0 -1px 0 var(--glass-inset), 0 -6px 24px rgba(0, 0, 0, 0.06);
 	z-index: 700;
+	/* 与侧栏收/展同速：页脚左缘跟着侧栏宽度平移 */
+	transition: left .2s ease;
+}
+
+/* 侧栏折叠后页脚左缘跟着收到 64px，宽度补满侧栏让出的空间。
+   页脚是 body 的子元素、与 #mainmenu 不同级，用 :has 取侧栏状态；
+   抽屉态（窄屏）由 JS 摘掉 is-collapsed 类，移动端 left:0 不受影响 */
+body:not(.liquid-login):has(#mainmenu.is-collapsed) p.luci {
+	left: 64px;
 }
 
 body:not(.liquid-login) p.luci a {
@@ -4580,7 +4589,11 @@ pre {
    20. Responsive
    ========================================================================== */
 
-@media screen and (max-width: 854px) {
+/* 抽屉布局（移动端）判定：窄屏任意朝向 ≤667px，或竖屏 ≤854px。
+   横屏 668–854 的大屏手机 / 横放的小窗口走桌面固定侧栏（可折叠）。
+   ⚠ 与 menu-liquid.js、main.js 里的 LIQUID_DRAWER_MQ 是同一条查询，
+   三处必须同步修改（JS 用 matchMedia 引用同一字符串，避免判定漂移） */
+@media screen and (max-width: 667px), screen and (max-width: 854px) and (orientation: portrait) {
 
 	/* 移动端：弹出窗口（modal）宽 95%（80% 会把内容挤太小）；
 	   左右内边距收到 2px，让第一层卡片也按 2px 缩进（与嵌套每层一致） */

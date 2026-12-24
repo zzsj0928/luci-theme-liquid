@@ -50,6 +50,11 @@ const LIQUID_MENU_ICONS = {
 	          '<circle cx="16" cy="16" r="1.9" fill="currentColor" stroke="none"/>'
 };
 
+/* 抽屉布局判定（与 cascade.css 抽屉块、main.js 同一条，三处同步改）：
+   窄屏任意朝向 ≤667px、或竖屏 ≤854px 走抽屉；其余（含横屏大屏手机）
+   是桌面固定侧栏，才提供折叠 */
+const LIQUID_DRAWER_MQ = '(max-width: 667px), (max-width: 854px) and (orientation: portrait)';
+
 /* 标题关键词兜底：第三方固件可能挂非标准一级节点，
    命中任一关键词即复用语义最接近的图标。 */
 const LIQUID_MENU_ICON_RULES = [
@@ -288,10 +293,17 @@ return baseclass.extend({
 
 	/* ── 侧栏折叠（图标竖条）与二级菜单弹出卡片 ────────────── */
 
-	/* 是否处于折叠竖条态：类只在视口 >854px 时挂上（窄屏抽屉不折叠） */
+	/* 是否处于折叠竖条态：类只在桌面固定侧栏布局下挂上（抽屉布局不折叠） */
 	menuIsRail() {
 		const menu = document.querySelector('#mainmenu');
 		return !!(menu && menu.classList.contains('is-collapsed'));
+	},
+
+	/* 抽屉布局判定：优先 matchMedia（与 CSS 同一条查询），旧环境回退宽度 */
+	isDrawerLayout() {
+		if (window.matchMedia)
+			return window.matchMedia(LIQUID_DRAWER_MQ).matches;
+		return window.innerWidth <= 854;
 	},
 
 	initMenuToggle() {
@@ -501,7 +513,7 @@ return baseclass.extend({
 		if (!menu)
 			return;
 
-		const rail = !!this._collapsed && window.innerWidth > 854;
+		const rail = !!this._collapsed && !this.isDrawerLayout();
 		menu.classList.toggle('is-collapsed', rail);
 
 		/* 折叠态不提供搜索入口：进入折叠时把还开着的搜索框收回并复位过滤，
