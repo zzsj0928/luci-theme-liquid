@@ -1195,6 +1195,8 @@ header [data-indicator][data-style="inactive"],
 	width: 100%;
 	margin-left: 236px;
 	padding: 6px 22px 96px;
+	/* 侧栏收/展时内容区跟着平移（宽度过渡同为 .2s） */
+	transition: margin-left .2s ease;
 }
 
 #view {
@@ -1219,7 +1221,9 @@ header [data-indicator][data-style="inactive"],
 	flex-shrink: 0;
 	height: auto;
 	overflow-y: auto;
-	padding: 12px 10px 24px;
+	/* 底部留出收/展按钮（固定在侧栏底 36px 高 + 间距）的空间，
+	   避免最后一项滚到按钮后面被遮住 */
+	padding: 12px 10px 64px;
 	animation: liquid-slide-in .5s cubic-bezier(.22, .9, .3, 1);
 	background: var(--menu-bg);
 	-webkit-backdrop-filter: blur(var(--glass-blur)) saturate(var(--glass-sat));
@@ -1454,6 +1458,195 @@ ul.mainmenu.l2.liquid-sub-hovering .liquid-sub-indicator {
 
 #mainmenu.liquid-menu-hovering .liquid-menu-indicator {
 	opacity: 1;
+}
+
+
+/* ==========================================================================
+   6b. Collapsed rail (折叠成图标竖条) & secondary popup card
+   ========================================================================== */
+
+/* 一级标题文字包在 span 里：折叠态整体隐藏，展开态参与 flex 排布，
+   超长标题省略号收尾而不是换行撑高菜单项 */
+.liquid-menu-label {
+	min-width: 0;
+	overflow: hidden;
+	text-overflow: ellipsis;
+	white-space: nowrap;
+}
+
+/* 收/展按钮：固定在侧栏底部。展开态为带文字横条（箭头朝左=收起），
+   折叠态收成 44px 方块只留箭头（转向右=展开） */
+.liquid-menu-toggle {
+	position: fixed;
+	left: 10px;
+	bottom: 14px;
+	width: 216px;
+	height: 36px;
+	box-sizing: border-box;
+	display: flex;
+	align-items: center;
+	justify-content: center;
+	gap: 8px;
+	padding: 0;
+	z-index: 700;
+	border: 1px solid var(--glass-border);
+	border-radius: 12px;
+	background: var(--menu-bg);
+	-webkit-backdrop-filter: blur(var(--glass-blur)) saturate(var(--glass-sat));
+	backdrop-filter: blur(var(--glass-blur)) saturate(var(--glass-sat));
+	box-shadow: var(--glass-shadow-soft);
+	color: var(--text-color-medium);
+	font-family: inherit;
+	font-size: 12.5px;
+	font-weight: 600;
+	cursor: pointer;
+	transition: width .2s ease, color .16s ease, border-color .16s ease;
+}
+
+.liquid-menu-toggle:hover {
+	color: var(--text-color-high);
+	border-color: color-mix(in srgb, var(--primary-color-high) 40%, transparent);
+}
+
+.liquid-menu-toggle:focus-visible {
+	outline: 2px solid var(--primary-color-high);
+	outline-offset: 1px;
+}
+
+.liquid-menu-toggle svg {
+	width: 14px;
+	height: 14px;
+	flex-shrink: 0;
+	transition: transform .2s ease;
+}
+
+.liquid-menu-toggle-label {
+	overflow: hidden;
+	text-overflow: ellipsis;
+	white-space: nowrap;
+}
+
+/* 折叠态：侧栏收成 64px 竖条（宽度过渡沿用 #mainmenu 的 .2s） */
+#mainmenu.is-collapsed {
+	width: 64px;
+}
+
+/* 折叠后内容区让出空间：左边距从236px收到64px，页面整体左移 */
+#mainmenu.is-collapsed ~ #maincontent {
+	margin-left: 64px;
+}
+
+#mainmenu.is-collapsed .liquid-menu-toggle {
+	width: 44px;
+}
+
+#mainmenu.is-collapsed .liquid-menu-toggle svg {
+	transform: rotate(180deg);
+}
+
+#mainmenu.is-collapsed .liquid-menu-toggle-label {
+	display: none;
+}
+
+/* 折叠态隐藏文字、颜色区与搜索框，只留图标 */
+#mainmenu.is-collapsed > .liquid-color-switch,
+#mainmenu.is-collapsed > .liquid-menu-search,
+#mainmenu.is-collapsed .liquid-menu-label {
+	display: none;
+}
+
+#mainmenu.is-collapsed ul.mainmenu.l1 > li > a {
+	justify-content: center;
+	gap: 0;
+	padding: 11px 0;
+}
+
+/* 折叠态隐藏右侧展开箭头与选中竖条：图标居中后没有横向余量 */
+#mainmenu.is-collapsed ul.mainmenu.l1 > li:has(> ul:not(:empty)) > a::after,
+#mainmenu.is-collapsed ul.mainmenu.l1 > li.selected > a::before {
+	display: none;
+}
+
+/* 折叠态禁止内联展开二级菜单——二级改由右侧卡片承接 */
+#mainmenu.is-collapsed li > ul.mainmenu,
+#mainmenu.is-collapsed li.active > ul.mainmenu {
+	display: none !important;
+}
+
+/* 折叠态 hover 滑块收窄到竖条内 */
+#mainmenu.is-collapsed .liquid-menu-indicator {
+	left: 6px;
+	right: 6px;
+}
+
+/* 折叠态点图标弹出的二级菜单卡片（玻璃面板，贴侧栏右缘） */
+.liquid-pop-menu {
+	position: fixed;
+	display: none;
+	z-index: 950;
+	min-width: 172px;
+	max-width: 264px;
+	box-sizing: border-box;
+	padding: 6px;
+	border: 1px solid var(--glass-border);
+	border-radius: 14px;
+	background: var(--menu-bg);
+	-webkit-backdrop-filter: blur(var(--glass-blur)) saturate(var(--glass-sat));
+	backdrop-filter: blur(var(--glass-blur)) saturate(var(--glass-sat));
+	box-shadow: var(--glass-shadow);
+	color: var(--text-color-high);
+}
+
+.liquid-pop-menu.open {
+	display: block;
+	animation: liquid-fade-in .16s ease;
+}
+
+.liquid-pop-head {
+	padding: 7px 12px 5px;
+	font-size: 11.5px;
+	font-weight: 600;
+	color: var(--text-color-low);
+}
+
+.liquid-pop-menu ul.liquid-pop-list {
+	list-style: none;
+	margin: 0;
+	padding: 2px;
+}
+
+.liquid-pop-menu ul.liquid-pop-list li a {
+	display: flex;
+	align-items: center;
+	gap: 8px;
+	padding: 9px 12px;
+	border-radius: 10px;
+	font-size: 13px;
+	font-weight: 500;
+	color: var(--text-color-high);
+	text-decoration: none;
+	transition: background .14s ease, color .14s ease;
+}
+
+.liquid-pop-menu ul.liquid-pop-list li a:hover {
+	background: var(--glass-bg-hover);
+	color: var(--primary-color-high);
+}
+
+.liquid-pop-menu ul.liquid-pop-list li a.selected,
+.liquid-pop-menu ul.liquid-pop-list li a.selected:hover {
+	background: var(--accent-glass-soft);
+	color: var(--primary-color-low);
+	font-weight: 600;
+	box-shadow: 0 2px 10px color-mix(in srgb, var(--primary-color-high) 20%, transparent),
+	            inset 0 1px 0 rgba(255, 255, 255, 0.8);
+}
+
+:root[data-darkmode="true"] .liquid-pop-menu ul.liquid-pop-list li a.selected,
+:root[data-darkmode="true"] .liquid-pop-menu ul.liquid-pop-list li a.selected:hover {
+	color: #dcecff;
+	box-shadow: 0 2px 10px color-mix(in srgb, var(--primary-color-high) 32%, transparent),
+	            inset 0 1px 0 rgba(255, 255, 255, 0.1);
 }
 
 
@@ -4510,6 +4703,35 @@ pre {
 	#mainmenu.active {
 		transform: translateX(0);
 		box-shadow: 0 14px 50px rgba(0, 0, 0, 0.35);
+	}
+
+	/* 折叠竖条只在桌面侧栏生效：窄屏抽屉恒为展开宽度、收/展按钮隐藏。
+	   JS 在 resize 到 ≤854px 时也会摘掉 is-collapsed，这里是兜底 */
+	#mainmenu .liquid-menu-toggle {
+		display: none;
+	}
+
+	#mainmenu.is-collapsed {
+		width: 264px;
+	}
+
+	#mainmenu.is-collapsed .liquid-menu-label {
+		display: inline;
+	}
+
+	#mainmenu.is-collapsed ul.mainmenu.l1 > li > a {
+		justify-content: flex-start;
+		gap: 10px;
+		padding: 10px 14px;
+	}
+
+	#mainmenu.is-collapsed li > ul.mainmenu,
+	#mainmenu.is-collapsed li.active > ul.mainmenu {
+		display: block !important;
+	}
+
+	#mainmenu.is-collapsed ~ #maincontent {
+		margin-left: 0;
 	}
 
 	#maincontent {

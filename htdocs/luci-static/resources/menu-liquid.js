@@ -108,6 +108,7 @@ return baseclass.extend({
 			.addEventListener('click', ui.createHandlerFn(this, 'handleSidebarToggle'));
 
 		this.initMenuIndicator();
+		this.initMenuToggle();
 	},
 
 	/* hover 追踪：一个玻璃滑块平滑跟随鼠标在一级菜单项间移动 */
@@ -139,6 +140,8 @@ return baseclass.extend({
 		});
 
 		menu.addEventListener('scroll', function () {
+			/* 侧栏滚动会改变图标行位置，弹出卡片随之关闭 */
+			self.closeSubPop();
 			menu.classList.remove('liquid-menu-hovering');
 			menu.querySelectorAll('ul.mainmenu.l2.liquid-sub-hovering').forEach(function (ul) {
 				ul.classList.remove('liquid-sub-hovering');
@@ -230,6 +233,22 @@ return baseclass.extend({
 		const a = ev.currentTarget ||
 			(ev.target && ev.target.closest ? ev.target.closest('a') : ev.target);
 		const li = a.parentNode;
+
+		/* 折叠态（图标竖条）：点击图标改为在右侧弹出该菜单的二级菜单卡片。
+		   没有二级项的条目（如退出登录）放行默认跳转 */
+		if (this.menuIsRail()) {
+			if (!li._liquidSub || li._liquidSub.length == 0)
+				return;
+			if (this._popLi === li)
+				this.closeSubPop();
+			else
+				this.openSubPop(li, a);
+			ev.preventDefault();
+			ev.stopPropagation();
+			return;
+		}
+
+		this.closeSubPop();
 		const ul1 = li.parentNode;
 		const ul2 = a.nextElementSibling;
 
@@ -266,6 +285,162 @@ return baseclass.extend({
 		ev.stopPropagation();
 	},
 
+	/* ── 侧栏折叠（图标竖条）与二级菜单弹出卡片 ────────────── */
+
+	/* 是否处于折叠竖条态：类只在视口 >854px 时挂上（窄屏抽屉不折叠） */
+	menuIsRail() {
+		const menu = document.querySelector('#mainmenu');
+		return !!(menu && menu.classList.contains('is-collapsed'));
+	},
+
+	initMenuToggle() {
+		const menu = document.querySelector('#mainmenu');
+		if (!menu)
+			return;
+
+		this._collapsed = false;
+		try {
+			this._collapsed = (localStorage.getItem('liquid-menu-collapsed') == '1');
+		} catch (e) {}
+
+		const btn = E('button', {
+			'class': 'liquid-menu-toggle',
+			'type': 'button',
+			'title': _('Collapse menu'),
+			'aria-label': _('Collapse menu'),
+			'aria-expanded': 'true',
+			'click': ui.createHandlerFn(this, 'handleMenuToggle')
+		});
+		btn.innerHTML =
+			'<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" ' +
+			'stroke-width="2" stroke-linecap="round" stroke-linejoin="round" ' +
+			'aria-hidden="true"><path d="M15 5l-7 7 7 7"/></svg>' +
+			'<span class="liquid-menu-toggle-label">' + _('Collapse menu') + '</span>';
+		menu.appendChild(btn);
+		this._toggleBtn = btn;
+
+		this.applyMenuCollapsed();
+
+		window.addEventListener('resize', () => {
+			this.closeSubPop();
+			this.applyMenuCollapsed();
+		});
+
+		/* 卡片外点击 / Esc 关闭；点击卡片内链接直接跳转不拦截 */
+		document.addEventListener('click', (ev) => {
+			if (!this._popLi)
+				return;
+			const pop = document.getElementById('liquid-subpop');
+			if (pop && pop.contains(ev.target))
+				return;
+			if (ev.target && ev.target.closest &&
+			    ev.target.closest('#mainmenu ul.mainmenu.l1 > li > a'))
+				return;
+			this.closeSubPop();
+		}, true);
+
+		document.addEventListener('keydown', (ev) => {
+			if (ev.key == 'Escape')
+				this.closeSubPop();
+		});
+	},
+
+	handleMenuToggle() {
+		this._collapsed = !this._collapsed;
+		try {
+			localStorage.setItem('liquid-menu-collapsed', this._collapsed ? '1' : '0');
+		} catch (e) {}
+		this.closeSubPop();
+		this.applyMenuCollapsed();
+	},
+
+	/* 按状态与视口宽度同步竖条类、按钮形态与图标行 tooltip */
+	applyMenuCollapsed() {
+		const menu = document.querySelector('#mainmenu');
+		if (!menu)
+			return;
+
+		const rail = !!this._collapsed && window.innerWidth > 854;
+		menu.classList.toggle('is-collapsed', rail);
+
+		const btn = this._toggleBtn;
+		if (btn) {
+			const label = rail ? _('Expand menu') : _('Collapse menu');
+			const span = btn.querySelector('.liquid-menu-toggle-label');
+			if (span)
+				span.textContent = label;
+			btn.title = label;
+			btn.setAttribute('aria-label', label);
+			btn.setAttribute('aria-expanded', rail ? 'false' : 'true');
+		}
+
+		menu.querySelectorAll('ul.mainmenu.l1 > li').forEach((li) => {
+			const a = li.querySelector(':scope > a');
+			if (!a)
+				return;
+			if (rail)
+				a.title = li._liquidLabel || '';
+			else
+				a.removeAttribute('title');
+		});
+
+		if (!rail)
+			this.closeSubPop();
+	},
+
+	getSubPop() {
+		let pop = document.getElementById('liquid-subpop');
+		if (!pop) {
+			pop = E('div', { 'id': 'liquid-subpop', 'class': 'liquid-pop-menu' });
+			document.body.appendChild(pop);
+		}
+		return pop;
+	},
+
+	/* 右侧弹出该一级菜单的二级菜单卡片：贴侧栏右缘、垂直对齐图标行、
+	   超出视口时上下夹紧；同一图标再点一次即关闭（handleMenuExpand 处理） */
+	openSubPop(li, a) {
+		const items = li._liquidSub || [];
+		if (items.length == 0)
+			return false;
+
+		const pop = this.getSubPop();
+		const list = E('ul', { 'class': 'liquid-pop-list' });
+		items.forEach((it) => {
+			list.appendChild(E('li', {}, [
+				E('a', { 'href': it.href, 'class': it.selected ? 'selected' : '' }, [it.title])
+			]));
+		});
+
+		pop.innerHTML = '';
+		pop.appendChild(E('div', { 'class': 'liquid-pop-head' },
+			[li._liquidLabel || '']));
+		pop.appendChild(list);
+		pop.classList.add('open');
+
+		const menu = document.querySelector('#mainmenu');
+		const sb = menu.getBoundingClientRect();
+		const rect = a.getBoundingClientRect();
+		const h = pop.offsetHeight;
+		let top = rect.top - 4;
+		if (top + h > window.innerHeight - 8)
+			top = window.innerHeight - h - 8;
+		if (top < 8)
+			top = 8;
+		pop.style.left = Math.round(sb.width + 8) + 'px';
+		pop.style.top = Math.round(top) + 'px';
+
+		this._popLi = li;
+		return true;
+	},
+
+	closeSubPop() {
+		const pop = document.getElementById('liquid-subpop');
+		if (pop)
+			pop.classList.remove('open');
+		this._popLi = null;
+	},
+
 	renderMainMenu(tree, url, level) {
 		const l = (level || 0) + 1;
 		const ul = E('ul', { 'class': 'mainmenu l%d'.format(l) });
@@ -281,20 +456,34 @@ return baseclass.extend({
 			const activeClass = 'mainmenu-item-%s%s'.format(
 				child.name, isActive ? ' selected active' : '');
 
-			const children = [];
-			/* 一级菜单项：标题前加语义图标 */
+			const aChildren = [];
+			/* 一级菜单项：标题前加语义图标，文字包进 span 供折叠态隐藏 */
 			if (l == 1)
-				children.push(this.renderMenuIcon(child));
-			children.push(_(child.title));
+				aChildren.push(this.renderMenuIcon(child));
+			aChildren.push(l == 1
+				? E('span', { 'class': 'liquid-menu-label' }, [_(child.title)])
+				: _(child.title));
 
-			ul.appendChild(E('li', { 'class': activeClass }, [
+			const li = E('li', { 'class': activeClass }, [
 				E('a', {
 					'href': L.url(url, child.name),
 					'data-title': child.title,
 					'click': (l == 1) ? ui.createHandlerFn(this, 'handleMenuExpand') : ''
-				}, children),
+				}, aChildren),
 				this.renderMainMenu(child, url + '/' + child.name, l)
-			]));
+			]);
+
+			/* 折叠态点图标弹出的二级菜单数据（含选中态与跳转地址） */
+			if (l == 1) {
+				li._liquidLabel = _(child.title);
+				li._liquidSub = ui.menu.getChildren(child).map((sub) => ({
+					title: _(sub.title),
+					href: L.url(url, child.name, sub.name),
+					selected: (L.env.dispatchpath[2] == sub.name)
+				}));
+			}
+
+			ul.appendChild(li);
 		});
 
 		if (l == 1)
