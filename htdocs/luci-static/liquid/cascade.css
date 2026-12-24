@@ -1526,9 +1526,53 @@ ul.mainmenu.l2.liquid-sub-hovering .liquid-sub-indicator {
 	white-space: nowrap;
 }
 
-/* 折叠态：侧栏收成 64px 竖条（宽度过渡沿用 #mainmenu 的 .2s） */
+/* 外观设置按钮：折叠态放在竖条顶部，点击把颜色区（主题色 / 自定义色 /
+   壁纸 / 搜索）以右侧浮动面板唤出；展开态由颜色区本身承担，按钮隐藏 */
+.liquid-menu-settings {
+	display: none;
+	align-items: center;
+	justify-content: center;
+	/* 宽度吃满侧栏内容宽（折叠态 64px − 右边框 1px − 左右 padding 20px
+	   = 43px）：写死 44px 会多出 1px，scrollWidth(64) > clientWidth(63)
+	   触发 overflow-x:auto，把横向滚动条画出来 */
+	width: 100%;
+	max-width: 44px;
+	box-sizing: border-box;
+	height: 36px;
+	margin: 0 0 14px;
+	padding: 0;
+	box-sizing: border-box;
+	border: 1px solid var(--glass-border);
+	border-radius: 12px;
+	background: var(--menu-bg);
+	-webkit-backdrop-filter: blur(var(--glass-blur)) saturate(var(--glass-sat));
+	backdrop-filter: blur(var(--glass-blur)) saturate(var(--glass-sat));
+	color: var(--text-color-medium);
+	cursor: pointer;
+	transition: color .16s ease, border-color .16s ease;
+}
+
+.liquid-menu-settings:hover {
+	color: var(--text-color-high);
+	border-color: color-mix(in srgb, var(--primary-color-high) 40%, transparent);
+}
+
+.liquid-menu-settings:focus-visible {
+	outline: 2px solid var(--primary-color-high);
+	outline-offset: 1px;
+}
+
+.liquid-menu-settings svg {
+	display: block;
+	width: 18px;
+	height: 18px;
+}
+
+/* 折叠态：侧栏收成 64px 竖条（宽度过渡沿用 #mainmenu 的 .2s）。
+   overflow-x 兜底：竖条里任何 1px 级溢出都只裁掉、不画横向滚动条 */
 #mainmenu.is-collapsed {
 	width: 64px;
+	overflow-x: hidden;
 }
 
 /* 折叠后内容区让出空间：左边距从236px收到64px，页面整体左移 */
@@ -1548,11 +1592,38 @@ ul.mainmenu.l2.liquid-sub-hovering .liquid-sub-indicator {
 	display: none;
 }
 
-/* 折叠态隐藏文字、颜色区与搜索框，只留图标 */
+/* 折叠态显示外观设置按钮 */
+#mainmenu.is-collapsed .liquid-menu-settings {
+	display: flex;
+}
+
+/* 折叠态隐藏文字、颜色区与搜索框；颜色区/搜索框的入口是设置面板，
+   面板打开时由 JS 整体搬进 body 级浮层——#mainmenu 带 overflow 裁剪，
+   fixed 子元素留在侧栏里会被裁掉，必须换到不被裁剪的容器里 */
 #mainmenu.is-collapsed > .liquid-color-switch,
 #mainmenu.is-collapsed > .liquid-menu-search,
 #mainmenu.is-collapsed .liquid-menu-label {
 	display: none;
+}
+
+/* 外观设置浮层内部：颜色区去掉胶囊底改为换行居中，搜索框回到常规流
+   作为面板内的一行输入 */
+.liquid-pop-menu.liquid-settings-pop .liquid-color-switch {
+	margin: 0;
+	padding: 4px;
+	height: auto;
+	background: none;
+	border: none;
+	box-shadow: none;
+	flex-wrap: wrap;
+	justify-content: center;
+	gap: 4px;
+}
+
+.liquid-pop-menu.liquid-settings-pop .liquid-menu-search {
+	position: static;
+	width: auto;
+	margin: 6px 4px 2px;
 }
 
 #mainmenu.is-collapsed ul.mainmenu.l1 > li > a {

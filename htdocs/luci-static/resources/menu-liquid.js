@@ -142,6 +142,7 @@ return baseclass.extend({
 		menu.addEventListener('scroll', function () {
 			/* 侧栏滚动会改变图标行位置，弹出卡片随之关闭 */
 			self.closeSubPop();
+			self.closeSettingsPop();
 			menu.classList.remove('liquid-menu-hovering');
 			menu.querySelectorAll('ul.mainmenu.l2.liquid-sub-hovering').forEach(function (ul) {
 				ul.classList.remove('liquid-sub-hovering');
@@ -321,28 +322,187 @@ return baseclass.extend({
 
 		this.applyMenuCollapsed();
 
+		this._lastVW = window.innerWidth;
+		this._lastVH = window.innerHeight;
 		window.addEventListener('resize', () => {
+			/* 尺寸没变的 resize（截图、地址栏收起等触发的空事件）不打断
+			   当前展开状态，只有真实尺寸变化才收起弹层并重判折叠 */
+			if (window.innerWidth === this._lastVW &&
+			    window.innerHeight === this._lastVH)
+				return;
+			this._lastVW = window.innerWidth;
+			this._lastVH = window.innerHeight;
 			this.closeSubPop();
+			this.closeSettingsPop();
 			this.applyMenuCollapsed();
 		});
 
 		/* 卡片外点击 / Esc 关闭；点击卡片内链接直接跳转不拦截 */
 		document.addEventListener('click', (ev) => {
-			if (!this._popLi)
-				return;
-			const pop = document.getElementById('liquid-subpop');
-			if (pop && pop.contains(ev.target))
-				return;
-			if (ev.target && ev.target.closest &&
-			    ev.target.closest('#mainmenu ul.mainmenu.l1 > li > a'))
-				return;
-			this.closeSubPop();
+			const t = ev.target;
+			if (this._popLi) {
+				const pop = document.getElementById('liquid-subpop');
+				if (pop && pop.contains(t))
+					return;
+				if (t && t.closest && t.closest('#mainmenu ul.mainmenu.l1 > li > a'))
+					return;
+				this.closeSubPop();
+			}
+
+			/* 外观设置面板：点面板（颜色区与搜索框都在里面）、唤出按钮之外即关闭 */
+			if (this._settingsOpen) {
+				const pop = document.getElementById('liquid-settings-pop');
+				if (pop && pop.contains(t))
+					return;
+				if (this._settingsBtn && this._settingsBtn.contains(t))
+					return;
+				this.closeSettingsPop();
+			}
 		}, true);
 
 		document.addEventListener('keydown', (ev) => {
-			if (ev.key == 'Escape')
+			if (ev.key == 'Escape') {
 				this.closeSubPop();
+				this.closeSettingsPop();
+			}
 		});
+
+		this.initMenuSettings();
+	},
+
+	/* 外观设置按钮：折叠态置于竖条顶部，点击唤出颜色区浮动面板 */
+	initMenuSettings() {
+		const menu = document.querySelector('#mainmenu');
+		if (!menu)
+			return;
+
+		const btn = E('button', {
+			'class': 'liquid-menu-settings',
+			'type': 'button',
+			'title': _('Theme settings'),
+			'aria-label': _('Theme settings'),
+			'aria-expanded': 'false',
+			'click': ui.createHandlerFn(this, 'handleMenuSettings')
+		});
+		btn.innerHTML =
+			'<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" ' +
+			'stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" ' +
+			'aria-hidden="true"><circle cx="12" cy="12" r="8.5"/>' +
+			'<circle cx="8.8" cy="9.8" r="1.5" fill="currentColor" stroke="none"/>' +
+			'<circle cx="15.2" cy="9.8" r="1.5" fill="currentColor" stroke="none"/>' +
+			'<circle cx="12" cy="15.4" r="1.5" fill="currentColor" stroke="none"/></svg>';
+		menu.insertBefore(btn, menu.firstChild);
+		this._settingsBtn = btn;
+	},
+
+	handleMenuSettings() {
+		if (!this.menuIsRail())
+			return;
+		if (this._settingsOpen)
+			this.closeSettingsPop();
+		else
+			this.openSettingsPop();
+	},
+
+	getSettingsPop() {
+		let pop = document.getElementById('liquid-settings-pop');
+		if (!pop) {
+			pop = E('div', {
+				'id': 'liquid-settings-pop',
+				'class': 'liquid-pop-menu liquid-settings-pop'
+			});
+			document.body.appendChild(pop);
+		}
+		return pop;
+	},
+
+	/* 折叠态唤出外观设置面板：把颜色区（以及已存在的搜索框）整体搬进
+	   body 级玻璃浮层——事件监听随元素一起保留；关闭时原位搬回侧栏 */
+	openSettingsPop() {
+		const wrap = document.getElementById('liquid-color-switch');
+		if (!wrap)
+			return false;
+
+		/* 与二级菜单卡片互斥：唤出设置面板时收起二级卡片 */
+		this.closeSubPop();
+
+		const pop = this.getSettingsPop();
+		pop.appendChild(wrap);
+		const search = document.getElementById('liquid-menu-search');
+		if (search)
+			pop.appendChild(search);
+		pop.classList.add('open');
+		this._settingsOpen = true;
+		if (this._settingsBtn)
+			this._settingsBtn.setAttribute('aria-expanded', 'true');
+		this._positionSettingsPop();
+		this._watchSettingsSearch(true);
+		return true;
+	},
+
+	/* 面板贴竖条右缘、顶部对齐唤出按钮并夹在视口内 */
+	_positionSettingsPop() {
+		const pop = document.getElementById('liquid-settings-pop');
+		const menu = document.querySelector('#mainmenu');
+		if (!pop || !menu)
+			return;
+		const sb = menu.getBoundingClientRect();
+		const rect = this._settingsBtn
+			? this._settingsBtn.getBoundingClientRect() : null;
+		let top = rect ? rect.top - 4 : 68;
+		const h = pop.offsetHeight;
+		if (top + h > window.innerHeight - 8)
+			top = window.innerHeight - h - 8;
+		if (top < 8)
+			top = 8;
+		pop.style.left = Math.round(sb.width + 8) + 'px';
+		pop.style.top = Math.round(top) + 'px';
+	},
+
+	closeSettingsPop() {
+		this._watchSettingsSearch(false);
+		const pop = document.getElementById('liquid-settings-pop');
+		const menu = document.querySelector('#mainmenu');
+		if (pop && menu) {
+			const wrap = document.getElementById('liquid-color-switch');
+			if (wrap)
+				menu.insertBefore(wrap, menu.firstChild);
+			const search = document.getElementById('liquid-menu-search');
+			if (search)
+				menu.insertBefore(search, wrap ? wrap.nextSibling : menu.firstChild);
+			pop.classList.remove('open');
+		}
+		this._settingsOpen = false;
+		if (this._settingsBtn)
+			this._settingsBtn.setAttribute('aria-expanded', 'false');
+	},
+
+	/* 搜索框是首次点搜索按钮才创建的（可能晚于面板打开）：面板开着期间
+	   监听侧栏子节点变化，一旦出现就搬进面板，避免它落在被裁剪的侧栏里 */
+	_watchSettingsSearch(on) {
+		if (!on) {
+			if (this._settingsObs) {
+				this._settingsObs.disconnect();
+				this._settingsObs = null;
+			}
+			return;
+		}
+		if (this._settingsObs || !window.MutationObserver)
+			return;
+		const menu = document.querySelector('#mainmenu');
+		if (!menu)
+			return;
+		this._settingsObs = new MutationObserver(() => {
+			const search = document.getElementById('liquid-menu-search');
+			const pop = document.getElementById('liquid-settings-pop');
+			if (!this._settingsOpen || !search || !pop)
+				return;
+			if (search.parentNode !== pop) {
+				pop.appendChild(search);
+				this._positionSettingsPop();
+			}
+		});
+		this._settingsObs.observe(menu, { childList: true });
 	},
 
 	handleMenuToggle() {
@@ -384,8 +544,10 @@ return baseclass.extend({
 				a.removeAttribute('title');
 		});
 
-		if (!rail)
+		if (!rail) {
 			this.closeSubPop();
+			this.closeSettingsPop();
+		}
 	},
 
 	getSubPop() {
@@ -403,6 +565,9 @@ return baseclass.extend({
 		const items = li._liquidSub || [];
 		if (items.length == 0)
 			return false;
+
+		/* 与外观设置面板互斥 */
+		this.closeSettingsPop();
 
 		const pop = this.getSubPop();
 		const list = E('ul', { 'class': 'liquid-pop-list' });
