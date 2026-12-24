@@ -644,7 +644,8 @@ header [data-indicator][data-style="inactive"],
 	flex-wrap: nowrap;
 	width: calc(100% + 8px);
 	max-width: calc(100% + 8px);
-	margin: 0 -4px 28px;
+	/* 16 + 列表段顶部内边距12 = 原来的28 */
+	margin: 0 -4px 16px;
 	flex-shrink: 0;
 	box-sizing: border-box;
 }
@@ -808,9 +809,10 @@ header [data-indicator][data-style="inactive"],
    插在颜色胶囊下方，菜单被往下推（非悬浮）。
    放大镜/清除图标绝对定位在输入框内部（不隔离） */
 #mainmenu > .liquid-menu-search {
-	/* flex 列里取消 auto 外边距的收缩效果：拉满列宽、不被压缩 */
+	/* flex 列里取消 auto 外边距的收缩效果：拉满列宽、不被压缩；
+	   纵向间距交给列表段的顶部内边距12（0 + 12 = 原来的12） */
 	width: 100%;
-	margin: 0 0 12px;
+	margin: 0;
 	flex-shrink: 0;
 }
 
@@ -1258,8 +1260,17 @@ header [data-indicator][data-style="inactive"],
 	overflow-x: hidden;
 	overflow-y: auto;
 	overscroll-behavior: contain;
+	/* 左右各 -10px margin + 同值 padding：滚动段的裁剪边正好落在侧栏
+	   内边距的外沿（与列表独立滚动之前一致），选中项的外光晕能画进侧栏
+	   内边距、不会被竖切；列表项起始 x 与改动前相同 */
 	margin-left: -10px;
+	margin-right: -10px;
 	padding-left: 10px;
+	padding-right: 10px;
+	/* 上下内边距给首 / 末项的外光晕留出落笔处，避免被滚动区上下边缘横切；
+	   与上方控件的间距用它们的 margin 折算，视觉间距保持不变 */
+	padding-top: 12px;
+	padding-bottom: 20px;
 }
 
 #mainmenu ul.mainmenu.l1 > li > a {
@@ -1564,7 +1575,8 @@ ul.mainmenu.l2.liquid-sub-hovering .liquid-sub-indicator {
 	max-width: 44px;
 	box-sizing: border-box;
 	height: 36px;
-	margin: 0 0 14px;
+	/* 2 + 列表段顶部内边距12 = 原来的14 */
+	margin: 0 0 2px;
 	padding: 0;
 	box-sizing: border-box;
 	border: 1px solid var(--glass-border);
