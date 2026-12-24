@@ -1215,15 +1215,16 @@ header [data-indicator][data-style="inactive"],
 #mainmenu {
 	position: fixed;
 	top: 56px;
-	bottom: 0;
+	/* 底边收到视口上方 64px，把底部整条让给收/展按钮（按钮固定在
+	   视口底 14px、高 36px）：滚动区到按钮上方为止，菜单项再多也
+	   不会压到按钮，超出高度时滚动条出现在侧栏内部 */
+	bottom: 64px;
 	left: 0;
 	width: 236px;
 	flex-shrink: 0;
 	height: auto;
 	overflow-y: auto;
-	/* 底部留出收/展按钮（固定在侧栏底 36px 高 + 间距）的空间，
-	   避免最后一项滚到按钮后面被遮住 */
-	padding: 12px 10px 64px;
+	padding: 12px 10px 24px;
 	animation: liquid-slide-in .5s cubic-bezier(.22, .9, .3, 1);
 	background: var(--menu-bg);
 	-webkit-backdrop-filter: blur(var(--glass-blur)) saturate(var(--glass-sat));
@@ -1474,8 +1475,9 @@ ul.mainmenu.l2.liquid-sub-hovering .liquid-sub-indicator {
 	white-space: nowrap;
 }
 
-/* 收/展按钮：固定在侧栏底部。展开态为带文字横条（箭头朝左=收起），
-   折叠态收成 44px 方块只留箭头（转向右=展开） */
+/* 收/展按钮：挂在 body 上、相对视口固定（不进侧栏的滚动与裁剪区）。
+   展开态为带文字横条（箭头朝左=收起），折叠态收成 44px 方块只留箭头
+   （转向右=展开，状态类 .is-rail 由 JS 随折叠状态切换） */
 .liquid-menu-toggle {
 	position: fixed;
 	left: 10px;
@@ -1580,15 +1582,15 @@ ul.mainmenu.l2.liquid-sub-hovering .liquid-sub-indicator {
 	margin-left: 64px;
 }
 
-#mainmenu.is-collapsed .liquid-menu-toggle {
+.liquid-menu-toggle.is-rail {
 	width: 44px;
 }
 
-#mainmenu.is-collapsed .liquid-menu-toggle svg {
+.liquid-menu-toggle.is-rail svg {
 	transform: rotate(180deg);
 }
 
-#mainmenu.is-collapsed .liquid-menu-toggle-label {
+.liquid-menu-toggle.is-rail .liquid-menu-toggle-label {
 	display: none;
 }
 
@@ -4778,7 +4780,7 @@ pre {
 
 	/* 折叠竖条只在桌面侧栏生效：窄屏抽屉恒为展开宽度、收/展按钮隐藏。
 	   JS 在 resize 到 ≤854px 时也会摘掉 is-collapsed，这里是兜底 */
-	#mainmenu .liquid-menu-toggle {
+	.liquid-menu-toggle {
 		display: none;
 	}
 

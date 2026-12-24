@@ -317,7 +317,9 @@ return baseclass.extend({
 			'stroke-width="2" stroke-linecap="round" stroke-linejoin="round" ' +
 			'aria-hidden="true"><path d="M15 5l-7 7 7 7"/></svg>' +
 			'<span class="liquid-menu-toggle-label">' + _('Collapse menu') + '</span>';
-		menu.appendChild(btn);
+		/* 挂到 body：按钮相对视口固定，不进侧栏的滚动/裁剪区，
+		   侧栏底边（bottom:64px）到按钮上方之间没有内容，永不重叠 */
+		document.body.appendChild(btn);
 		this._toggleBtn = btn;
 
 		this.applyMenuCollapsed();
@@ -525,6 +527,7 @@ return baseclass.extend({
 
 		const btn = this._toggleBtn;
 		if (btn) {
+			btn.classList.toggle('is-rail', rail);
 			const label = rail ? _('Expand menu') : _('Collapse menu');
 			const span = btn.querySelector('.liquid-menu-toggle-label');
 			if (span)
