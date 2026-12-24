@@ -1639,6 +1639,8 @@ ul.mainmenu.l2.liquid-sub-hovering .liquid-sub-indicator {
 	margin: 0;
 	padding: 8px 14px;
 	height: auto;
+	/* 两行内容不再用胶囊的 999px 全圆角（会变成椭圆），改普通圆角 */
+	border-radius: 12px;
 	flex-wrap: wrap;
 	justify-content: center;
 	align-items: center;
