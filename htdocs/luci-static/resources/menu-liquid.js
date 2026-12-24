@@ -429,16 +429,13 @@ return baseclass.extend({
 		this.closeSubPop();
 
 		const pop = this.getSettingsPop();
+		/* 只搬颜色区：折叠弹出不提供搜索，搜索框留在侧栏里（折叠态本就隐藏） */
 		pop.appendChild(wrap);
-		const search = document.getElementById('liquid-menu-search');
-		if (search)
-			pop.appendChild(search);
 		pop.classList.add('open');
 		this._settingsOpen = true;
 		if (this._settingsBtn)
 			this._settingsBtn.setAttribute('aria-expanded', 'true');
 		this._positionSettingsPop();
-		this._watchSettingsSearch(true);
 		return true;
 	},
 
@@ -461,8 +458,18 @@ return baseclass.extend({
 		pop.style.top = Math.round(top) + 'px';
 	},
 
+	/* 展开态开着的搜索框：借搜索按钮自身把状态收干净（main.js 的
+	   toggleMenuSearch 走 closeMenuSearch，会清输入、复位过滤与按钮态） */
+	closeSearchIfOpen() {
+		const box = document.getElementById('liquid-menu-search');
+		if (!box || !box.classList.contains('open'))
+			return;
+		const btn = document.querySelector('.liquid-search-btn');
+		if (btn && btn.click)
+			btn.click();
+	},
+
 	closeSettingsPop() {
-		this._watchSettingsSearch(false);
 		const pop = document.getElementById('liquid-settings-pop');
 		const menu = document.querySelector('#mainmenu');
 		if (pop && menu) {
@@ -477,34 +484,6 @@ return baseclass.extend({
 		this._settingsOpen = false;
 		if (this._settingsBtn)
 			this._settingsBtn.setAttribute('aria-expanded', 'false');
-	},
-
-	/* 搜索框是首次点搜索按钮才创建的（可能晚于面板打开）：面板开着期间
-	   监听侧栏子节点变化，一旦出现就搬进面板，避免它落在被裁剪的侧栏里 */
-	_watchSettingsSearch(on) {
-		if (!on) {
-			if (this._settingsObs) {
-				this._settingsObs.disconnect();
-				this._settingsObs = null;
-			}
-			return;
-		}
-		if (this._settingsObs || !window.MutationObserver)
-			return;
-		const menu = document.querySelector('#mainmenu');
-		if (!menu)
-			return;
-		this._settingsObs = new MutationObserver(() => {
-			const search = document.getElementById('liquid-menu-search');
-			const pop = document.getElementById('liquid-settings-pop');
-			if (!this._settingsOpen || !search || !pop)
-				return;
-			if (search.parentNode !== pop) {
-				pop.appendChild(search);
-				this._positionSettingsPop();
-			}
-		});
-		this._settingsObs.observe(menu, { childList: true });
 	},
 
 	handleMenuToggle() {
@@ -524,6 +503,11 @@ return baseclass.extend({
 
 		const rail = !!this._collapsed && window.innerWidth > 854;
 		menu.classList.toggle('is-collapsed', rail);
+
+		/* 折叠态不提供搜索入口：进入折叠时把还开着的搜索框收回并复位过滤，
+		   否则入口被藏起来、过滤残留会让菜单缺项 */
+		if (rail)
+			this.closeSearchIfOpen();
 
 		const btn = this._toggleBtn;
 		if (btn) {

@@ -1628,6 +1628,12 @@ ul.mainmenu.l2.liquid-sub-hovering .liquid-sub-indicator {
 	margin: 6px 4px 2px;
 }
 
+/* 折叠弹出的设置面板不提供搜索：隐藏颜色区里的搜索按钮（展开侧栏后
+   颜色区自带搜索，折叠态由 JS 在收起时一并复位搜索框与过滤） */
+.liquid-pop-menu.liquid-settings-pop .liquid-search-btn {
+	display: none;
+}
+
 #mainmenu.is-collapsed ul.mainmenu.l1 > li > a {
 	justify-content: center;
 	gap: 0;
