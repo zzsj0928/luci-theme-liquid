@@ -453,6 +453,15 @@ return baseclass.extend({
 		if (this._settingsBtn)
 			this._settingsBtn.setAttribute('aria-expanded', 'true');
 		this._positionSettingsPop();
+
+		/* 面板内容变化（如展开自定义色输入）会撑高：重新夹紧顶部，
+		   避免面板底边超出视口 */
+		if (window.ResizeObserver) {
+			if (this._settingsObs)
+				this._settingsObs.disconnect();
+			this._settingsObs = new ResizeObserver(() => this._positionSettingsPop());
+			this._settingsObs.observe(pop);
+		}
 		return true;
 	},
 
@@ -487,6 +496,10 @@ return baseclass.extend({
 	},
 
 	closeSettingsPop() {
+		if (this._settingsObs) {
+			this._settingsObs.disconnect();
+			this._settingsObs = null;
+		}
 		const pop = document.getElementById('liquid-settings-pop');
 		const menu = document.querySelector('#mainmenu');
 		if (pop && menu) {
