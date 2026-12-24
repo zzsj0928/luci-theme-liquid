@@ -807,6 +807,13 @@ header [data-indicator][data-style="inactive"],
    与颜色胶囊同源玻璃设计，但圆角矩形（10px 非胶囊），
    插在颜色胶囊下方，菜单被往下推（非悬浮）。
    放大镜/清除图标绝对定位在输入框内部（不隔离） */
+#mainmenu > .liquid-menu-search {
+	/* flex 列里取消 auto 外边距的收缩效果：拉满列宽、不被压缩 */
+	width: 100%;
+	margin: 0 0 12px;
+	flex-shrink: 0;
+}
+
 .liquid-menu-search {
 	display: flex;
 	position: relative;
@@ -1215,16 +1222,20 @@ header [data-indicator][data-style="inactive"],
 #mainmenu {
 	position: fixed;
 	top: 56px;
-	/* 底边收到视口上方 64px，把底部整条让给收/展按钮（按钮固定在
-	   视口底 14px、高 36px）：滚动区到按钮上方为止，菜单项再多也
-	   不会压到按钮，超出高度时滚动条出现在侧栏内部 */
-	bottom: 64px;
+	/* 通栏到底：整列玻璃（含底部收/展按钮那一行）由本元素背景统一绘制，
+	   按钮只是透明的一行、坐在同一块玻璃上 —— 深色模式下也不会与菜单
+	   出现色差。列内分两段：.liquid-menu-scroll 独立滚动，按钮行固定
+	   不滚动，二者永不重叠 */
+	bottom: 0;
 	left: 0;
 	width: 236px;
 	flex-shrink: 0;
 	height: auto;
+	display: flex;
+	flex-direction: column;
 	overflow-y: auto;
-	padding: 12px 10px 24px;
+	overflow-x: hidden;
+	padding: 12px 10px 0;
 	animation: liquid-slide-in .5s cubic-bezier(.22, .9, .3, 1);
 	background: var(--menu-bg);
 	-webkit-backdrop-filter: blur(var(--glass-blur)) saturate(var(--glass-sat));
@@ -1235,6 +1246,20 @@ header [data-indicator][data-style="inactive"],
 
 #mainmenu ul.mainmenu {
 	display: block;
+}
+
+/* 列内滚动段：一级菜单列表独占的滚动区域（收/展按钮在其下方、不参与
+   滚动）。负 margin-left + 同值 padding-left 把盒子左缘拉到侧栏内边缘，
+   使选中态左侧 4px 竖条（a::before left:-10px）仍落在本盒子内、不被
+   overflow 裁掉，同时列表项起始 x 与改动前完全一致 */
+.liquid-menu-scroll {
+	flex: 1 1 auto;
+	min-height: 0;
+	overflow-x: hidden;
+	overflow-y: auto;
+	overscroll-behavior: contain;
+	margin-left: -10px;
+	padding-left: 10px;
 }
 
 #mainmenu ul.mainmenu.l1 > li > a {
@@ -1475,39 +1500,36 @@ ul.mainmenu.l2.liquid-sub-hovering .liquid-sub-indicator {
 	white-space: nowrap;
 }
 
-/* 收/展按钮：挂在 body 上、相对视口固定（不进侧栏的滚动与裁剪区）。
-   展开态为带文字横条（箭头朝左=收起），折叠态收成 44px 方块只留箭头
-   （转向右=展开，状态类 .is-rail 由 JS 随折叠状态切换） */
+/* 收/展按钮：侧栏列的最后一行（不是悬浮元素）——透明背景坐在侧栏
+   同一块玻璃上，不加任何分割线，靠留白与列表自然衔接；宽度随侧栏
+   自适应（展开236 / 折叠64，由负横向 margin 拉满内边距区），列表在
+   其上方独立滚动，两者永不重叠。展开态带文字（箭头朝左=收起），折
+   叠态只留箭头（转向右=展开，状态类 .is-rail 由 JS 切换） */
 .liquid-menu-toggle {
-	position: fixed;
-	left: 10px;
-	bottom: 14px;
-	width: 216px;
-	height: 36px;
-	box-sizing: border-box;
 	display: flex;
 	align-items: center;
 	justify-content: center;
 	gap: 8px;
+	flex-shrink: 0;
+	margin: 0 -10px;
+	width: auto;
+	height: 50px;
 	padding: 0;
-	z-index: 700;
-	border: 1px solid var(--glass-border);
-	border-radius: 12px;
-	background: var(--menu-bg);
-	-webkit-backdrop-filter: blur(var(--glass-blur)) saturate(var(--glass-sat));
-	backdrop-filter: blur(var(--glass-blur)) saturate(var(--glass-sat));
-	box-shadow: var(--glass-shadow-soft);
+	border: none;
+	border-radius: 0;
+	background: transparent;
 	color: var(--text-color-medium);
 	font-family: inherit;
 	font-size: 12.5px;
 	font-weight: 600;
 	cursor: pointer;
-	transition: width .2s ease, color .16s ease, border-color .16s ease;
+	transition: color .16s ease, background .16s ease;
 }
 
+/* hover 只改文字/箭头颜色，不改底色——一旦改底色，点完按钮（指针还
+   停在上面、触屏上 hover 还会粘住）那一行就会与菜单出现色差边界 */
 .liquid-menu-toggle:hover {
 	color: var(--text-color-high);
-	border-color: color-mix(in srgb, var(--primary-color-high) 40%, transparent);
 }
 
 .liquid-menu-toggle:focus-visible {
@@ -1532,6 +1554,7 @@ ul.mainmenu.l2.liquid-sub-hovering .liquid-sub-indicator {
    壁纸 / 搜索）以右侧浮动面板唤出；展开态由颜色区本身承担，按钮隐藏 */
 .liquid-menu-settings {
 	display: none;
+	flex-shrink: 0;
 	align-items: center;
 	justify-content: center;
 	/* 宽度吃满侧栏内容宽（折叠态 64px − 右边框 1px − 左右 padding 20px
@@ -1580,10 +1603,6 @@ ul.mainmenu.l2.liquid-sub-hovering .liquid-sub-indicator {
 /* 折叠后内容区让出空间：左边距从236px收到64px，页面整体左移 */
 #mainmenu.is-collapsed ~ #maincontent {
 	margin-left: 64px;
-}
-
-.liquid-menu-toggle.is-rail {
-	width: 44px;
 }
 
 .liquid-menu-toggle.is-rail svg {
@@ -4799,11 +4818,19 @@ pre {
 		overflow-y: auto;
 		overscroll-behavior: contain;
 		box-shadow: none;
+		/* 抽屉态没有收/展按钮行，列表后补回底部留白 */
+		padding-bottom: 24px;
 	}
 
 	#mainmenu.active {
 		transform: translateX(0);
 		box-shadow: 0 14px 50px rgba(0, 0, 0, 0.35);
+	}
+
+	/* 抽屉态由侧栏整体滚动，列内滚动段不再自成滚动区 */
+	.liquid-menu-scroll {
+		flex: none;
+		overflow: visible;
 	}
 
 	/* 折叠竖条只在桌面侧栏生效：窄屏抽屉恒为展开宽度、收/展按钮隐藏。

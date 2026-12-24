@@ -144,14 +144,19 @@ return baseclass.extend({
 			menu.classList.remove('liquid-menu-hovering');
 		});
 
-		menu.addEventListener('scroll', function () {
-			/* 侧栏滚动会改变图标行位置，弹出卡片随之关闭 */
+		const onMenuScroll = function () {
+			/* 滚动会改变图标行位置，弹出卡片随之关闭 */
 			self.closeSubPop();
 			self.closeSettingsPop();
 			menu.classList.remove('liquid-menu-hovering');
 			menu.querySelectorAll('ul.mainmenu.l2.liquid-sub-hovering').forEach(function (ul) {
 				ul.classList.remove('liquid-sub-hovering');
 			});
+		};
+		/* 桌面态滚动发生在列内的列表段，抽屉态滚动发生在侧栏本身：两处都挂 */
+		menu.addEventListener('scroll', onMenuScroll);
+		menu.querySelectorAll('.liquid-menu-scroll').forEach(function (el) {
+			el.addEventListener('scroll', onMenuScroll);
 		});
 
 		items.forEach(function (li) {
@@ -329,9 +334,9 @@ return baseclass.extend({
 			'stroke-width="2" stroke-linecap="round" stroke-linejoin="round" ' +
 			'aria-hidden="true"><path d="M15 5l-7 7 7 7"/></svg>' +
 			'<span class="liquid-menu-toggle-label">' + _('Collapse menu') + '</span>';
-		/* 挂到 body：按钮相对视口固定，不进侧栏的滚动/裁剪区，
-		   侧栏底边（bottom:64px）到按钮上方之间没有内容，永不重叠 */
-		document.body.appendChild(btn);
+		/* 作为侧栏列的最后一行（列表段在其上方独立滚动，二者永不重叠）；
+		   透明背景坐在侧栏同一块玻璃上，深色模式下不会与菜单出现色差 */
+		menu.appendChild(btn);
 		this._toggleBtn = btn;
 
 		this.applyMenuCollapsed();
@@ -651,7 +656,8 @@ return baseclass.extend({
 		});
 
 		if (l == 1)
-			document.querySelector('#mainmenu').appendChild(E('div', [ ul ]));
+			document.querySelector('#mainmenu').appendChild(
+				E('div', { 'class': 'liquid-menu-scroll' }, [ ul ]));
 
 		return ul;
 	},
