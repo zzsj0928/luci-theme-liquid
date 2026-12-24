@@ -1667,6 +1667,15 @@ ul.mainmenu.l2.liquid-sub-hovering .liquid-sub-indicator {
 	max-width: 264px;
 	box-sizing: border-box;
 	padding: 6px;
+	/* 子项多、屏幕矮：卡片限高并在内部滚动（上下各 8px，与 JS 的
+	   位置夹紧一致），否则超出视口的末项永远点不到；
+	   overscroll-behavior 阻止滚到底后把滚动链给页面/侧栏 */
+	max-height: calc(100vh - 16px);
+	/* 横屏手机带浏览器工具栏时 vh 大于实际可视高，用 dvh 兜底收一刀 */
+	max-height: calc(100dvh - 16px);
+	overflow-x: hidden;
+	overflow-y: auto;
+	overscroll-behavior: contain;
 	border: 1px solid var(--glass-border);
 	border-radius: 14px;
 	background: var(--menu-bg);
